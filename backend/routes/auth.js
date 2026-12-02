@@ -21,6 +21,26 @@ function toPublicUser(user) {
   };
 }
 
+function createSession(user, res, status = 200) {
+  const token = crypto.randomBytes(32).toString("hex");
+  db.run("INSERT INTO sessions (token, userId, createdAt) VALUES (?, ?, CURRENT_TIMESTAMP)", [token, user.id], (err) => {
+    if (err) return res.status(500).json({ error: "Failed to create session." });
+    res.status(status).json({ ...toPublicUser(user), token });
+  });
+}
+
+router.use("/users/:id", (req, res, next) => {
+  const token = String(req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
+  if (!token) return res.status(401).json({ error: "Please sign in." });
+  db.get("SELECT userId FROM sessions WHERE token = ?", [token], (err, session) => {
+    if (err) return res.status(500).json({ error: "Could not verify session." });
+    if (!session || String(session.userId) !== String(req.params.id)) {
+      return res.status(403).json({ error: "You cannot access this profile." });
+    }
+    next();
+  });
+});
+
 router.post("/register", (req, res) => {
   const name = String(req.body.name ?? "").trim();
   const surname = String(req.body.surname ?? "").trim();
@@ -56,7 +76,7 @@ router.post("/register", (req, res) => {
             return res.status(500).json({ error: "Account created but could not be loaded." });
           }
 
-          res.status(201).json(toPublicUser(user));
+          createSession(user, res, 201);
         }
       );
     }
@@ -83,7 +103,7 @@ router.post("/login", (req, res) => {
         return res.status(401).json({ error: "Email or password is incorrect." });
       }
 
-      res.json(toPublicUser(user));
+      createSession(user, res);
     }
   );
 });

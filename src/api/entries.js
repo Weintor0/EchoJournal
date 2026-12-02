@@ -1,5 +1,6 @@
 import Constants from "expo-constants";
 import { Platform } from "react-native";
+import { getSession } from './session';
 
 function getApiBaseUrl() {
   const hostUri =
@@ -35,9 +36,11 @@ export async function request(path, options = {}) {
   let response;
 
   try {
+    const session = await getSession();
     response = await fetch(`${API_BASE_URL}${path}`, {
       headers: {
         "Content-Type": "application/json",
+        ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
         ...(options.headers ?? {}),
       },
       ...options,

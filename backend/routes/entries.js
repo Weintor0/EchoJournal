@@ -1,6 +1,17 @@
 const express = require("express");
 const router = express.Router();
 const db = require("../db");
+
+router.use((req, res, next) => {
+  const token = String(req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
+  if (!token) return res.status(401).json({ error: "Please sign in to access entries." });
+  db.get("SELECT userId FROM sessions WHERE token = ?", [token], (err, session) => {
+    if (err) return res.status(500).json({ error: "Could not verify session." });
+    if (!session) return res.status(401).json({ error: "Your session has expired. Please sign in again." });
+    req.userId = session.userId;
+    next();
+  });
+});
 const ALLOWED_NOTE_COLORS = new Set([
   "#F8F4E3",
   "#E8F3E8",
@@ -23,9 +34,9 @@ router.get("/", (req, res) => {
   const rawLimit = Number.parseInt(req.query.limit, 10);
   const hasLimit = Number.isInteger(rawLimit) && rawLimit > 0;
   const sql = hasLimit
-    ? "SELECT * FROM entries ORDER BY COALESCE(datetime(createdAt), datetime('1970-01-01')) DESC, id DESC LIMIT ?"
-    : "SELECT * FROM entries ORDER BY COALESCE(datetime(createdAt), datetime('1970-01-01')) DESC, id DESC";
-  const params = hasLimit ? [rawLimit] : [];
+    ? "SELECT * FROM entries WHERE userId = ? ORDER BY COALESCE(datetime(createdAt), datetime('1970-01-01')) DESC, id DESC LIMIT ?"
+    : "SELECT * FROM entries WHERE userId = ? ORDER BY COALESCE(datetime(createdAt), datetime('1970-01-01')) DESC, id DESC";
+  const params = hasLimit ? [req.userId, rawLimit] : [req.userId];
 
   db.all(sql, params, (err, rows) => {
     if (err) {
@@ -38,7 +49,7 @@ router.get("/", (req, res) => {
 
 // GET single entry
 router.get("/:id", (req, res) => {
-  db.get("SELECT * FROM entries WHERE id = ?", [req.params.id], (err, row) => {
+  db.get("SELECT * FROM entries WHERE id = ? AND userId = ?", [req.params.id, req.userId], (err, row) => {
     if (err) {
       return res.status(500).json({ error: "Failed to fetch entry." });
     }
@@ -59,9 +70,10 @@ router.post("/", (req, res) => {
   }
 
   db.run(
-    `INSERT INTO entries (title, note, type, rating, date, imageUrl, noteColor, createdAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
+    `INSERT INTO entries (userId, title, note, type, rating, date, imageUrl, noteColor, createdAt)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
     [
+      req.userId,
       title,
       normalizeNote(note),
       type,
@@ -75,7 +87,7 @@ router.post("/", (req, res) => {
         return res.status(500).json({ error: "Failed to create entry." });
       }
 
-      db.get("SELECT * FROM entries WHERE id = ?", [this.lastID], (selectErr, row) => {
+      db.get("SELECT * FROM entries WHERE id = ? AND userId = ?", [this.lastID, req.userId], (selectErr, row) => {
         if (selectErr) {
           return res.status(500).json({ error: "Entry created but could not be loaded." });
         }
@@ -97,7 +109,7 @@ router.put("/:id", (req, res) => {
   db.run(
     `UPDATE entries
      SET title = ?, note = ?, type = ?, rating = ?, date = ?, imageUrl = ?, noteColor = ?
-     WHERE id = ?`,
+     WHERE id = ? AND userId = ?`,
     [
       title,
       normalizeNote(note),
@@ -107,6 +119,7 @@ router.put("/:id", (req, res) => {
       imageUrl,
       normalizeNoteColor(noteColor),
       id,
+      req.userId,
     ],
     function (err) {
       if (err) {
@@ -117,7 +130,7 @@ router.put("/:id", (req, res) => {
         return res.status(404).json({ error: "Entry not found." });
       }
 
-      db.get("SELECT * FROM entries WHERE id = ?", [id], (selectErr, row) => {
+      db.get("SELECT * FROM entries WHERE id = ? AND userId = ?", [id, req.userId], (selectErr, row) => {
         if (selectErr) {
           return res.status(500).json({ error: "Entry updated but could not be loaded." });
         }
@@ -131,7 +144,7 @@ router.put("/:id", (req, res) => {
 router.delete("/:id", (req, res) => {
   const id = req.params.id;
 
-  db.run("DELETE FROM entries WHERE id = ?", [id], function (err) {
+  db.run("DELETE FROM entries WHERE id = ? AND userId = ?", [id, req.userId], function (err) {
     if (err) {
       return res.status(500).json({ error: "Delete failed" });
     }

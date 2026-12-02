@@ -15,6 +15,7 @@ db.serialize(() => {
   db.run(`
     CREATE TABLE IF NOT EXISTS entries (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
+      userId INTEGER,
       title TEXT,
       note TEXT,
       type TEXT,
@@ -22,6 +23,14 @@ db.serialize(() => {
       date TEXT,
       imageUrl TEXT,
       noteColor TEXT,
+      createdAt TEXT DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  db.run(`
+    CREATE TABLE IF NOT EXISTS sessions (
+      token TEXT PRIMARY KEY,
+      userId INTEGER NOT NULL,
       createdAt TEXT DEFAULT CURRENT_TIMESTAMP
     )
   `);
@@ -45,6 +54,12 @@ db.serialize(() => {
     }
 
     const columnNames = new Set(columns.map((column) => column.name));
+
+    if (!columnNames.has("userId")) {
+      db.run("ALTER TABLE entries ADD COLUMN userId INTEGER", (alterErr) => {
+        if (alterErr) console.error("Failed to add entry owner column.", alterErr.message);
+      });
+    }
 
     if (!columnNames.has("imageUrl")) {
       db.run("ALTER TABLE entries ADD COLUMN imageUrl TEXT", (alterErr) => {
