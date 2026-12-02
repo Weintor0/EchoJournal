@@ -1,6 +1,6 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import { Platform } from 'react-native';
-import { request } from './entries';
+import { request, setAccessTokenProvider } from './entries';
 
 const SESSION_STORAGE_KEY = 'echojournal-session';
 const SESSION_FILE_URI = FileSystem.documentDirectory
@@ -44,6 +44,8 @@ async function readSession() {
   return readJsonFile(SESSION_FILE_URI, null);
 }
 
+setAccessTokenProvider(async () => (await readSession())?.accessToken ?? null);
+
 async function writeSession(value) {
   if (canUseWebStorage()) {
     window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(value));
@@ -69,7 +71,7 @@ function normalizeEmail(email) {
 }
 
 export async function registerUser({ name, surname, email, password }) {
-  const user = await request('/auth/register', {
+  const { user, accessToken } = await request('/auth/register', {
     method: 'POST',
     body: JSON.stringify({
       name,
@@ -79,13 +81,13 @@ export async function registerUser({ name, surname, email, password }) {
     }),
   });
 
-  await writeSession({ userId: user.id });
+  await writeSession({ userId: user.id, accessToken });
 
   return user;
 }
 
 export async function loginUser({ email, password }) {
-  const user = await request('/auth/login', {
+  const { user, accessToken } = await request('/auth/login', {
     method: 'POST',
     body: JSON.stringify({
       email: normalizeEmail(email),
@@ -93,7 +95,7 @@ export async function loginUser({ email, password }) {
     }),
   });
 
-  await writeSession({ userId: user.id });
+  await writeSession({ userId: user.id, accessToken });
 
   return user;
 }

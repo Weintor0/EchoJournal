@@ -1,23 +1,61 @@
-export function parseDateValue(value) {
+function parseDateParts(value) {
   if (typeof value !== 'string') return null;
 
-  const match = value.trim().match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
-  if (!match) return null;
+  const trimmedValue = value.trim();
+  const uiMatch = trimmedValue.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+  const isoMatch = trimmedValue.match(/^(\d{4})-(\d{2})-(\d{2})$/);
 
-  const [, dayText, monthText, yearText] = match;
-  const day = Number.parseInt(dayText, 10);
-  const month = Number.parseInt(monthText, 10) - 1;
-  const year = Number.parseInt(yearText, 10);
+  if (uiMatch) {
+    return {
+      day: Number.parseInt(uiMatch[1], 10),
+      month: Number.parseInt(uiMatch[2], 10) - 1,
+      year: Number.parseInt(uiMatch[3], 10),
+    };
+  }
 
-  const parsedDate = new Date(year, month, day);
+  if (isoMatch) {
+    return {
+      year: Number.parseInt(isoMatch[1], 10),
+      month: Number.parseInt(isoMatch[2], 10) - 1,
+      day: Number.parseInt(isoMatch[3], 10),
+    };
+  }
+
+  return null;
+}
+
+export function parseDateValue(value) {
+  const parts = parseDateParts(value);
+  if (!parts) return null;
+
+  const parsedDate = new Date(parts.year, parts.month, parts.day);
 
   if (
-    parsedDate.getFullYear() !== year ||
-    parsedDate.getMonth() !== month ||
-    parsedDate.getDate() !== day
+    parsedDate.getFullYear() !== parts.year ||
+    parsedDate.getMonth() !== parts.month ||
+    parsedDate.getDate() !== parts.day
   ) {
     return null;
   }
 
   return parsedDate;
+}
+
+export function formatDateValue(value) {
+  const parsedDate = value instanceof Date ? value : parseDateValue(value);
+  if (!parsedDate || Number.isNaN(parsedDate.getTime())) return '';
+
+  const day = String(parsedDate.getDate()).padStart(2, '0');
+  const month = String(parsedDate.getMonth() + 1).padStart(2, '0');
+  return `${day}.${month}.${parsedDate.getFullYear()}`;
+}
+
+export function toIsoDateValue(value) {
+  const parsedDate = parseDateValue(value);
+  if (!parsedDate) return '';
+
+  const year = String(parsedDate.getFullYear()).padStart(4, '0');
+  const month = String(parsedDate.getMonth() + 1).padStart(2, '0');
+  const day = String(parsedDate.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }

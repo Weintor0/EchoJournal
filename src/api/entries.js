@@ -1,32 +1,17 @@
 import Constants from "expo-constants";
-import { Platform } from "react-native";
 
 function getApiBaseUrl() {
-  const hostUri =
-    Constants.expoConfig?.hostUri ??
-    Constants.expoGoConfig?.debuggerHost ??
-    Constants.manifest2?.extra?.expoClient?.hostUri;
-
-  const host = typeof hostUri === "string" ? hostUri.split(":")[0] : "";
-  if (__DEV__ && host) {
-    return `http://${host}:3000`;
-  }
-
-  const configuredBaseUrl =
-    process.env.EXPO_PUBLIC_API_BASE_URL ?? Constants.expoConfig?.extra?.apiBaseUrl;
-  if (typeof configuredBaseUrl === "string" && configuredBaseUrl.trim()) {
-    return configuredBaseUrl.replace(/\/$/, "");
-  }
-
-  if (Platform.OS === "android") {
-    return "http://10.0.2.2:3000";
-  }
-
-  return "http://localhost:3000";
+  const configuredBaseUrl = process.env.EXPO_PUBLIC_API_URL ?? Constants.expoConfig?.extra?.apiUrl;
+  return typeof configuredBaseUrl === "string" ? configuredBaseUrl.trim().replace(/\/+$/, "") : "";
 }
 
 const API_BASE_URL = getApiBaseUrl();
 const REQUEST_TIMEOUT_MS = 10000;
+let getAccessToken = async () => null;
+
+export function setAccessTokenProvider(provider) {
+  getAccessToken = provider;
+}
 
 export async function request(path, options = {}) {
   const controller = new AbortController();
@@ -35,15 +20,21 @@ export async function request(path, options = {}) {
   let response;
 
   try {
+    if (!API_BASE_URL) {
+      throw new Error("EXPO_PUBLIC_API_URL is not configured.");
+    }
+    const accessToken = await getAccessToken();
     response = await fetch(`${API_BASE_URL}${path}`, {
       headers: {
         "Content-Type": "application/json",
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         ...(options.headers ?? {}),
       },
       ...options,
       signal: controller.signal,
     });
   } catch (error) {
+    if (error.message === "EXPO_PUBLIC_API_URL is not configured.") throw error;
     if (error.name === "AbortError") {
       throw new Error(`Backend did not respond at ${API_BASE_URL}.`);
     }

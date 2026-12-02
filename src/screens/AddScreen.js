@@ -6,7 +6,7 @@ import TypeTag from '@/src/components/TypeTag';
 import { ENTRY_TYPES } from '@/src/constants/entryTypes';
 import { FontSizes } from '@/src/constants/typography';
 import { useLanguage } from '@/src/hooks/useLanguage';
-import { parseDateValue } from "@/src/utils/date";
+import { formatDateValue, parseDateValue, toIsoDateValue } from "@/src/utils/date";
 import { normalizeHtmlNote, noteToHtml } from '@/src/utils/htmlNote';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
@@ -37,13 +37,6 @@ const FORMAT_ACTIONS = [actions.setBold, actions.setItalic, actions.setUnderline
 function formatRatingValue(value) {
   const rounded = Math.round(value * 10) / 10;
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
-}
-
-function formatDateValue(date) {
-  const day = String(date.getDate()).padStart(2, '0');
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const year = date.getFullYear();
-  return `${day}.${month}.${year}`;
 }
 
 function getResizeAction(asset, maxDimension = MAX_IMAGE_DIMENSION) {
@@ -154,7 +147,7 @@ export default function AddScreen() {
         setRating(
           entry?.rating != null && String(entry.rating).trim() ? String(entry.rating) : ''
         );
-        setDate(entry?.date?.trim() ? entry.date : '');
+        setDate(formatDateValue(entry?.date));
         setImageUrl(entry?.imageUrl?.trim() ? entry.imageUrl : '');
         setNote(noteToHtml(entry?.note ?? ''));
         setNoteColor(NOTE_COLORS.includes(entry?.noteColor) ? entry.noteColor : DEFAULT_NOTE_COLOR);
@@ -250,7 +243,7 @@ export default function AddScreen() {
       title: trimmedTitle,
       type,
       rating: safeRating,
-      date: date.trim(),
+      date: toIsoDateValue(date),
       imageUrl: imageUrl || '',
       note: normalizeHtmlNote(note),
       noteColor,

@@ -8,6 +8,7 @@ import Navbar from '../components/Navbar';
 import TypeTag from '../components/TypeTag';
 import { FontSizes } from '../constants/typography';
 import { useLanguage } from '../hooks/useLanguage';
+import { formatDateValue } from '../utils/date';
 
 const starIcon = require('../assets/icons/star.png');
 const calendarIcon = require('../assets/icons/calendar.png');
@@ -66,7 +67,7 @@ export default function EntryDetailScreen() {
   const type = entry?.type ?? '-';
   const rating =
     entry?.rating != null && String(entry.rating).trim() ? String(entry.rating) : '-';
-  const date = entry?.date?.trim() ? entry.date : '-';
+  const date = formatDateValue(entry?.date) || '-';
   const imageUrl = entry?.imageUrl?.trim() ? entry.imageUrl : '';
   const note = entry?.note?.trim() ? entry.note : t('noNotesYet');
   const noteColor = NOTE_COLORS.includes(entry?.noteColor) ? entry.noteColor : DEFAULT_NOTE_COLOR;
