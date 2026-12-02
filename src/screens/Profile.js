@@ -178,7 +178,7 @@ export default function ProfileScreen() {
         <Pressable style={styles.profilePictureControl} onPress={handlePickProfilePicture}>
           <Image
             source={hasProfilePicture ? { uri: profilePicture } : profileIcon}
-            style={styles.icon}
+            style={[styles.icon, !hasProfilePicture && styles.placeholderIcon]}
           />
           <Image source={editIcon} style={styles.editIcon} />
         </Pressable>
@@ -223,7 +223,8 @@ const styles = StyleSheet.create({
   },
 
   profilePictureControl: {
-    width: '100%',
+    width: 150,
+    height: 150,
     alignSelf: 'center',
     alignItems: 'center',
     justifyContent: 'center',
@@ -232,11 +233,15 @@ const styles = StyleSheet.create({
   },
 
   icon: {
-    width: '38%',
-    maxWidth: 150,
-    minWidth: 96,
+    width: 150,
+    height: 150,
     aspectRatio: 1,
     borderRadius: 999,
+    resizeMode: 'cover',
+  },
+
+  placeholderIcon: {
+    resizeMode: 'contain',
   },
 
   editIcon: {

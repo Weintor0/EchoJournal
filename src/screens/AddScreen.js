@@ -7,7 +7,7 @@ import { ENTRY_TYPES } from '@/src/constants/entryTypes';
 import { FontSizes } from '@/src/constants/typography';
 import { useLanguage } from '@/src/hooks/useLanguage';
 import { parseDateValue } from "@/src/utils/date";
-import { normalizeHtmlNote, noteToHtml } from '@/src/utils/htmlNote';
+import { htmlToPlainText, normalizeHtmlNote, noteToHtml } from '@/src/utils/htmlNote';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
@@ -33,6 +33,16 @@ const MAX_IMAGE_DIMENSION = 1200;
 const NOTE_COLORS = ['#F8F4E3', '#E8F3E8', '#E7F0FA', '#F7E7E3', '#EFE7FA', '#F2F2F2'];
 const DEFAULT_NOTE_COLOR = NOTE_COLORS[0];
 const FORMAT_ACTIONS = [actions.setBold, actions.setItalic, actions.setUnderline];
+const webDateInputStyle = {
+  boxSizing: 'border-box',
+  width: '100%',
+  minHeight: 44,
+  padding: '10px 12px',
+  border: '1px solid #B5BAC4',
+  borderRadius: 8,
+  fontSize: 16,
+  color: '#000000',
+};
 
 function formatRatingValue(value) {
   const rounded = Math.round(value * 10) / 10;
@@ -156,7 +166,8 @@ export default function AddScreen() {
         );
         setDate(entry?.date?.trim() ? entry.date : '');
         setImageUrl(entry?.imageUrl?.trim() ? entry.imageUrl : '');
-        setNote(noteToHtml(entry?.note ?? ''));
+        const entryNoteHtml = noteToHtml(entry?.note ?? '');
+        setNote(Platform.OS === 'web' ? htmlToPlainText(entryNoteHtml) : entryNoteHtml);
         setNoteColor(NOTE_COLORS.includes(entry?.noteColor) ? entry.noteColor : DEFAULT_NOTE_COLOR);
 
       } catch (loadError) {
@@ -252,7 +263,7 @@ export default function AddScreen() {
       rating: safeRating,
       date: date.trim(),
       imageUrl: imageUrl || '',
-      note: normalizeHtmlNote(note),
+      note: normalizeHtmlNote(Platform.OS === 'web' ? noteToHtml(note) : note),
       noteColor,
     };
 
@@ -361,20 +372,36 @@ export default function AddScreen() {
             </View>
             <View style={styles.section}>
               <Text style={styles.fieldLabel}>{t('date')}</Text>
-              <Pressable style={styles.input} onPress={openDatePicker}>
-                <Text style={date ? styles.dateText : styles.datePlaceholder}>
-                  {date || t('pickDate')}
-                </Text>
-              </Pressable>
-              {isDatePickerVisible ? (
-                <DateTimePicker
-                  value={datePickerValue}
-                  mode="date"
-                  display={Platform.OS === 'ios' ? 'compact' : 'default'}
-                  onChange={handleDateChange}
-                  style={styles.datePicker}
+              {Platform.OS === 'web' ? (
+                <input
+                  type="date"
+                  aria-label={t('date')}
+                  value={selectedDate ? `${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, '0')}-${String(selectedDate.getDate()).padStart(2, '0')}` : ''}
+                  onChange={(event) => {
+                    const nextDate = event.target.value ? new Date(`${event.target.value}T00:00:00`) : null;
+                    setDate(nextDate ? formatDateValue(nextDate) : '');
+                    setError('');
+                  }}
+                  style={{ ...webDateInputStyle, backgroundColor: '#FFFFFF' }}
                 />
-              ) : null}
+              ) : (
+                <>
+                  <Pressable style={styles.input} onPress={openDatePicker}>
+                    <Text style={date ? styles.dateText : styles.datePlaceholder}>
+                      {date || t('pickDate')}
+                    </Text>
+                  </Pressable>
+                  {isDatePickerVisible ? (
+                    <DateTimePicker
+                      value={datePickerValue}
+                      mode="date"
+                      display={Platform.OS === 'ios' ? 'compact' : 'default'}
+                      onChange={handleDateChange}
+                      style={styles.datePicker}
+                    />
+                  ) : null}
+                </>
+              )}
             </View>
             <View style={styles.section}>
               <Text style={styles.fieldLabel}>{t('coverImage')}</Text>
@@ -397,22 +424,22 @@ export default function AddScreen() {
             </View>
 
             <View style={styles.thouhgtActions}>
-              <Pressable
+              {Platform.OS !== 'web' ? <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t('selectThoughtColor')}
                 onPress={() => setIsColorPaletteVisible((isVisible) => !isVisible)}
                 style={[styles.helperButton, isColorPaletteVisible && styles.helperButtonActive]}
               >
                 <Image source={paletteIcon} style={styles.actionButton}/>
-              </Pressable>
-              <Pressable
+              </Pressable> : null}
+              {Platform.OS !== 'web' ? <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Format thought"
                 onPress={() => setIsFormatToolbarVisible((isVisible) => !isVisible)}
                 style={[styles.helperButton, isFormatToolbarVisible && styles.helperButtonActive]}
               >
                 <Image source={formatIcon} style={styles.actionButton}/>
-              </Pressable>
+              </Pressable> : null}
             </View>
 
             {isColorPaletteVisible ? (
@@ -437,7 +464,7 @@ export default function AddScreen() {
               </View>
             ) : null}
 
-            {isFormatToolbarVisible ? (
+            {Platform.OS !== 'web' && isFormatToolbarVisible ? (
               <RichToolbar
                 editor={richText}
                 actions={FORMAT_ACTIONS}
@@ -449,7 +476,16 @@ export default function AddScreen() {
             ) : null}
 
             <View style={[styles.noteCard, { backgroundColor: noteColor }]}>
-              {!isLoadingEntry ? (
+              {!isLoadingEntry && Platform.OS === 'web' ? (
+                <TextInput
+                  value={note}
+                  onChangeText={setNote}
+                  placeholder={t('writeThoughts')}
+                  multiline
+                  textAlignVertical="top"
+                  style={[styles.webNoteInput, { backgroundColor: noteColor }]}
+                />
+              ) : !isLoadingEntry ? (
                 <RichEditor
                   ref={richText}
                   initialContentHTML={note}
@@ -622,6 +658,14 @@ const styles = StyleSheet.create({
   richEditor: {
     backgroundColor: 'transparent',
     height: 240,
+  },
+  webNoteInput: {
+    minHeight: 240,
+    padding: 12,
+    fontSize: 16,
+    lineHeight: 22,
+    color: '#000000',
+    outlineStyle: 'none',
   },
   thouhgtActions: {
     flexDirection: 'row',
